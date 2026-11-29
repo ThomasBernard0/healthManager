@@ -50,8 +50,12 @@ export function timerState(attempt: LocalAttempt, now: number): TimerState {
   return current ? { kind: 'idle', seconds: current.restSec } : { kind: 'over', seconds: 0 }
 }
 
-/** Tap on the timer: the current set is ticked and its rest starts (a running rest is cut short). */
+/**
+ * Tap on the timer while idle: the current set is ticked and its rest starts. During a countdown it does nothing
+ * (same attempt returned): a rest can't be restarted or cut short.
+ */
 export function tapTimer(attempt: LocalAttempt, now: number): LocalAttempt {
+  if (attempt.restEndsAt !== null && attempt.restEndsAt > now) return attempt
   const current = recordWarmup(attempt.targetKg)[attempt.warmupDone]
   if (!current) return attempt
   return { ...attempt, warmupDone: attempt.warmupDone + 1, restEndsAt: now + current.restSec * 1000 }

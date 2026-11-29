@@ -28,10 +28,19 @@ describe('record attempt timer', () => {
     expect(timerState(a, ms + 60_000)).toEqual({ kind: 'idle', seconds: 90 })
   })
 
-  it('a tap during a rest ticks the next set and restarts on its rest (rests can be cut short)', () => {
-    const a = tapTimer(tapTimer(start, ms), ms + 10_000)
+  it('a tap during a countdown does nothing: same attempt, warmupDone and restEndsAt unchanged', () => {
+    const a = tapTimer(start, ms)
+    const tapped = tapTimer(a, ms + 10_000)
+    expect(tapped).toBe(a)
+    expect(tapped.warmupDone).toBe(1)
+    expect(tapped.restEndsAt).toBe(ms + 60_000)
+  })
+
+  it('a tap once the rest is over ticks the next set and starts its rest', () => {
+    const a = tapTimer(tapTimer(start, ms), ms + 60_000)
     expect(a.warmupDone).toBe(2)
-    expect(timerState(a, ms + 10_000)).toEqual({ kind: 'running', seconds: 90 })
+    expect(a.restEndsAt).toBe(ms + 60_000 + 90_000)
+    expect(timerState(a, ms + 60_000)).toEqual({ kind: 'running', seconds: 90 })
   })
 
   it('the end is a timestamp: the countdown goes on from the same end after a reload', () => {
@@ -41,18 +50,24 @@ describe('record attempt timer', () => {
   })
 
   it('every set ticked and the last rest over → over; a tap then does nothing', () => {
+    // Each set tapped when the previous rest ends.
     let a = start
-    for (let i = 0; i < 5; i++) a = tapTimer(a, ms)
+    let t = ms
+    for (let i = 0; i < 5; i++) {
+      a = tapTimer(a, t)
+      t = a.restEndsAt!
+    }
     expect(warmupFinished(a)).toBe(true)
-    expect(timerState(a, ms + 1000)).toEqual({ kind: 'running', seconds: 299 })
-    expect(timerState(a, ms + 300_000)).toEqual({ kind: 'over', seconds: 0 })
-    expect(tapTimer(a, ms + 400_000)).toBe(a)
+    const lastStart = t - 300_000
+    expect(timerState(a, lastStart + 1000)).toEqual({ kind: 'running', seconds: 299 })
+    expect(timerState(a, t)).toEqual({ kind: 'over', seconds: 0 })
+    expect(tapTimer(a, t + 100_000)).toBe(a)
   })
 })
 
 describe('attemptBody', () => {
   it('sends the ticked count and the result', () => {
-    const a = { ...tapTimer(tapTimer(start, ms), ms), result: 'success' as const }
+    const a = { ...tapTimer(tapTimer(start, ms), ms + 60_000), result: 'success' as const }
     expect(attemptBody(a, new Date('2026-11-29T17:20:00Z'))).toEqual({
       id: 'a1',
       targetKg: 100,

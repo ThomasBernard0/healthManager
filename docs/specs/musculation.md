@@ -308,7 +308,7 @@ Mockups: `design/musculation-record/` (static states of one screen; the canvas v
 |---|---|
 | `record-0-accueil.html` | Accueil with the Record card (only the card is new; the rest of Accueil stays as it is in the app today, ignore any difference) |
 | `record-1-seance.html` | Record session, start: nothing done, timer idle on 1:00 |
-| `record-2-repos-en-cours.html` | Two warm-up sets done, rest running (1:12 left) |
+| `record-2-repos-en-cours.html` | Two warm-up sets done, rest running (1:12 left): focus on the timer, no row highlighted |
 | `record-3-barre-finale.html` | Warm-up finished, final card highlighted in gold |
 | `record-4-reussi.html` | Réussi tapped: "Nouveau record · Prochain objectif 105 kg", Terminé enabled |
 | `record-5-rate.html` | Raté tapped: "Objectif maintenu à 100 kg", Terminé enabled |
@@ -396,11 +396,10 @@ Record attempts do **not** feed the routine: not in the exercise's history/chart
 
 #### Record session (`/muscu/records/:id`, full screen like Séance; desktop: centred, max 560 px)
 - Header: **✕** on the left (opens the Abandonner sheet), "Record" muted. Title = exercise name, subtitle "Record actuel 95 kg" (`bestKg`; hidden if null).
-- **Échauffement** card: the warm-up list (weight, "× reps"). Each row has a check box: done rows are ticked and greyed, the current row (first not done) has a green outline and normal text, upcoming rows are muted. **No inputs**: weights and reps are not editable.
-- **Timer** (big button, 84 px high, under the list):
-  - Idle: green outline, shows the rest **that will follow the current set** (1:00 at the start).
-  - Tap → the current set is ticked and its rest starts counting down (filled green). Tapping during a countdown ticks the next set and restarts on that set's rest (rests can be cut short).
-  - At 0 → back to the idle look; vibrate (`navigator.vibrate(200)`, best effort).
+- **Échauffement** card (weight, "× reps"): done rows ticked and greyed, upcoming rows muted. **No inputs**.
+- **Timer** (big button, 84 px high, under the list). **One focus at a time.** If no rest is running, the set to do is highlighted (green outline box, normal text) and the timer is idle (green outline), showing the rest that will follow that set (1:00 at the start). If a rest is running, no row is highlighted and the timer is filled green and counting down.
+  - Tap while idle: the highlighted set is ticked and its rest starts. **A tap during a countdown does nothing** (a rest can't be restarted or cut short).
+  - At 0: back to the set to do. No vibration, no sound.
   - Every set ticked and the last rest over → disabled, "0:00", muted.
   - The countdown uses an end timestamp, so it survives the screen locking / app in background.
 - **Barre finale** card: "Barre finale" + trophy (gold), "100 kg × 1" big. Border gold once the warm-up is all ticked, neutral before. **Raté** (outline) / **Réussi** (gold) are always available (the warm-up can be skipped).
