@@ -1,5 +1,5 @@
 import { nextRecordTarget, recordWarmup } from '@healthmanager/shared'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { recordsAttempt, recordsList } from '../../../api/generated/endpoints/records/records'
 import type { RecordLiftDto } from '../../../api/generated/model'
@@ -98,13 +98,6 @@ function RecordSession({ attempt, stored }: { attempt: LocalAttempt; stored: boo
   const timer = timerState(attempt, now)
   const ready = warmupFinished(attempt)
 
-  // The rest is over: a short vibration (best effort), only when it ends on screen.
-  const wasRunning = useRef(timer.kind === 'running')
-  useEffect(() => {
-    if (wasRunning.current && timer.kind !== 'running') navigator.vibrate?.(200)
-    wasRunning.current = timer.kind === 'running'
-  }, [timer.kind])
-
   const change = (next: LocalAttempt) => void saveLocalAttempt(next)
 
   async function abandon() {
@@ -155,7 +148,13 @@ function RecordSession({ attempt, stored }: { attempt: LocalAttempt; stored: boo
           <h2 className={styles.label}>{fr.muscu.record.warmup}</h2>
           <ul className={styles.rows}>
             {warmup.map((set, i) => {
-              const state = i < attempt.warmupDone ? 'done' : i === attempt.warmupDone ? 'current' : 'upcoming'
+              // One focus at a time: the set to do, or (during a rest) the timer alone.
+              const state =
+                i < attempt.warmupDone
+                  ? 'done'
+                  : i === attempt.warmupDone && timer.kind !== 'running'
+                    ? 'current'
+                    : 'upcoming'
               return (
                 <li key={i} className={styles[state]}>
                   <span className={styles.box} role="img" aria-label={state === 'done' ? fr.muscu.session.done : undefined}>
@@ -176,10 +175,13 @@ function RecordSession({ attempt, stored }: { attempt: LocalAttempt; stored: boo
           className={styles[`timer_${timer.kind}`]}
           aria-label={timer.kind === 'over' ? fr.muscu.record.warmupOver : fr.muscu.record.startRest}
           disabled={ready}
+          // During a countdown a tap does nothing (the rest can't be restarted or cut short).
           onClick={() => {
             const tappedAt = Date.now()
+            const next = tapTimer(attempt, tappedAt)
+            if (next === attempt) return
             syncNow(tappedAt)
-            change(tapTimer(attempt, tappedAt))
+            change(next)
           }}
         >
           <Timer size={28} />

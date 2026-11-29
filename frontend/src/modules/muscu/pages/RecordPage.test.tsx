@@ -58,18 +58,30 @@ describe('Record session', () => {
     expect(recordsList).not.toHaveBeenCalled()
   })
 
-  it('a tap ticks the current set and starts its rest; a tap during it ticks the next one (kept on the device)', async () => {
+  it('a tap ticks the set to do and starts its rest: the timer is the only focus, a tap during it does nothing', async () => {
     const user = userEvent.setup()
     renderRecord()
-    await user.click(await screen.findByRole('button', { name: 'Série faite, lancer le repos' }))
+    expect((await screen.findAllByRole('listitem'))[0].className).toMatch(/current/)
+    await user.click(screen.getByRole('button', { name: 'Série faite, lancer le repos' }))
     await waitFor(() => expect(within(rows()[0]).getByRole('img', { name: 'Fait' })).toBeInTheDocument())
     expect(timer()).toHaveTextContent(/^1:00|0:59$/)
-    await user.click(timer())
-    await waitFor(() => expect(within(rows()[1]).getByRole('img', { name: 'Fait' })).toBeInTheDocument())
-    expect(timer()).toHaveTextContent(/1:30|1:29/)
+    // During the rest no row is highlighted.
+    expect(rows().filter((r) => /current/.test(r.className))).toHaveLength(0)
+    expect(rows()[1].className).toMatch(/upcoming/)
     const stored = await readLocalAttempt()
-    expect(stored).toMatchObject({ recordId: 'r1', warmupDone: 2, targetKg: 100, result: null })
-    expect(stored!.restEndsAt! - Date.now()).toBeGreaterThan(85_000)
+    await user.click(timer())
+    expect(within(rows()[1]).queryByRole('img', { name: 'Fait' })).toBeNull()
+    expect(await readLocalAttempt()).toEqual(stored)
+    expect(stored).toMatchObject({ recordId: 'r1', warmupDone: 1, targetKg: 100, result: null })
+    expect(stored!.restEndsAt! - Date.now()).toBeGreaterThan(55_000)
+  })
+
+  it('at the end of the rest: back to the set to do, the timer idle on its rest', async () => {
+    await saveLocalAttempt({ ...newAttempt(BENCH, 'a1', new Date()), warmupDone: 2, restEndsAt: Date.now() - 1000 })
+    renderRecord()
+    await screen.findByRole('heading', { name: 'Développé couché' })
+    expect(rows()[2].className).toMatch(/current/)
+    expect(timer()).toHaveTextContent('2:30')
   })
 
   it('reopened during a rest: same ticked sets, the countdown from the same end', async () => {
