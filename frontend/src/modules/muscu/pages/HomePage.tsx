@@ -2,12 +2,19 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { exercisesList } from '../../../api/generated/endpoints/exercises/exercises'
 import { programsList } from '../../../api/generated/endpoints/programs/programs'
+import { recordsList } from '../../../api/generated/endpoints/records/records'
 import { sessionsCurrent } from '../../../api/generated/endpoints/sessions/sessions'
 import { tonnageSummary } from '../../../api/generated/endpoints/tonnage/tonnage'
 import { workoutsList } from '../../../api/generated/endpoints/workouts/workouts'
-import type { ExerciseDto, ProgramSummaryDto, TonnageDto, WorkoutSummaryDto } from '../../../api/generated/model'
+import type {
+  ExerciseDto,
+  ProgramSummaryDto,
+  RecordLiftDto,
+  TonnageDto,
+  WorkoutSummaryDto,
+} from '../../../api/generated/model'
 import { useDataVersion } from '../../../core/dataVersion'
-import { ChevronRight, Dumbbell, Play, Plus } from '../../../core/ui/icons'
+import { ChevronRight, Dumbbell, Play, Plus, Trophy } from '../../../core/ui/icons'
 import { ModuleSwitcher } from '../../../core/ui/ModuleSwitcher'
 import form from '../../../core/ui/form.module.css'
 import { useAsync } from '../../../core/useAsync'
@@ -18,10 +25,13 @@ import { fr } from '../../../i18n/fr'
 import { ExerciseRow } from '../components/ExerciseRow'
 import { MuscuLayout } from '../components/MuscuLayout'
 import { NewProgramSheet, ProgramRows, WorkoutRows } from '../components/ProgramLists'
-import { formatSessionDate, formatTargets, formatTonnage } from '../format'
+import { formatSessionDate, formatTargets, formatTonnage, formatWeight } from '../format'
+import { useLocalAttempt } from '../offline/attemptStore'
+import type { LocalAttempt } from '../offline/localAttempt'
 import { useLocalSession } from '../offline/store'
-import { NEW_WORKOUT_PATH, programPath, sessionPath } from '../routes'
+import { NEW_WORKOUT_PATH, programPath, recordPath, sessionPath } from '../routes'
 import { useStartSession } from '../useStartSession'
+import type { RecordLocationState } from './RecordPage'
 import page from './page.module.css'
 import styles from './HomePage.module.css'
 
@@ -51,6 +61,11 @@ export default function HomePage() {
   const ready = workouts.data && local !== undefined && (local || current.data)
   const exercises = useAsync(() => exercisesList(), `exercises#${version}`)
   const tonnage = useAsync(() => tonnageSummary(), `tonnage#${version}`)
+  const records = useAsync(() => recordsList(), `records#${version}`)
+  const attempt = useLocalAttempt()
+  const recordCards = (
+    <RecordCards records={records.data} attempt={attempt ?? null} locked={inProgress !== null} />
+  )
   const mine = exercises.data ?? []
 
   const failed = [workouts, programs].find((r) => r.status === 'error' && !r.data)
@@ -76,12 +91,14 @@ export default function HomePage() {
       <MuscuLayout width="wide">
         {error}
         {local && !loaded && <NextCard workout={undefined} inProgress={inProgress} desktop />}
+        {attempt && !loaded && recordCards}
         {loaded && (
           <div className={styles.columns}>
             {/* Left: what to do next, then the programs. Right: my exercises. */}
             <div className={`${styles.column} ${styles.stack}`}>
               {ready && (inProgress || next) && <NextCard workout={next} inProgress={inProgress} desktop />}
               {tonnage.data && <TonnageCard tonnage={tonnage.data} />}
+              {recordCards}
               <MyPrograms programs={programs.data!} workouts={workouts.data!} />
             </div>
             <div className={styles.column}>
@@ -98,10 +115,12 @@ export default function HomePage() {
       <ModuleSwitcher current="muscu" />
       {error}
       {local && !loaded && <NextCard workout={undefined} inProgress={inProgress} />}
+      {attempt && !loaded && recordCards}
       {loaded && (
         <>
           {ready && (inProgress || next) && <NextCard workout={next} inProgress={inProgress} />}
           {tonnage.data && <TonnageCard tonnage={tonnage.data} />}
+          {recordCards}
           <MyExercises exercises={mine} />
           <MyPrograms programs={programs.data!} workouts={workouts.data!} />
         </>
@@ -207,7 +226,7 @@ interface NextCardProps {
 
 function NextCard({ workout, inProgress, desktop = false }: NextCardProps) {
   const navigate = useNavigate()
-  const { start, status } = useStartSession()
+  const { start, status, blocked } = useStartSession()
   const online = useOnline()
   const name = inProgress ? inProgress.workoutName : workout!.name
   // Targets: the next workout only (desktop list).
@@ -244,7 +263,8 @@ function NextCard({ workout, inProgress, desktop = false }: NextCardProps) {
         type="button"
         className={styles.start}
         // Démarrer needs the connection; Reprendre a session kept on this device doesn't.
-        disabled={status === 'busy' || (!inProgress && (!online || workout!.exercises.length === 0))}
+        // A record attempt in progress on this device: no séance alongside it.
+        disabled={status === 'busy' || (!inProgress && (!online || blocked || workout!.exercises.length === 0))}
         onClick={() => (inProgress ? navigate(sessionPath(inProgress.id)) : start(workout!.id))}
       >
         <Play />
@@ -272,4 +292,61 @@ function TonnageCard({ tonnage }: { tonnage: TonnageDto }) {
       </span>
     </section>
   )
+}
+
+interface RecordCardsProps {
+  /** undefined: not loaded (e.g. offline). */
+  records: RecordLiftDto[] | undefined
+  /** The attempt in progress on this device: its card shows even offline, and opens it. */
+  attempt: LocalAttempt | null
+  /** A séance is in progress: no record attempt alongside it. */
+  locked: boolean
+}
+
+/** One card per record (outside the rotation), each opening its record session. */
+function RecordCards({ records, attempt, locked }: RecordCardsProps) {
+  const shown: RecordLiftDto[] = [...(records ?? [])]
+  if (attempt && !shown.some((r) => r.id === attempt.recordId)) {
+    const { recordId, exerciseName, equipment, targetKg, bestKg } = attempt
+    shown.push({ id: recordId, exerciseId: '', exerciseName, equipment, targetKg, bestKg, lastAttemptAt: null })
+  }
+  return shown.map((record) => {
+    const content = (
+      <>
+        <span className={styles.recordIcon}>
+          <Trophy />
+        </span>
+        <span className={styles.recordText}>
+          <span className={styles.tonnageLabel}>{fr.muscu.record.of(record.exerciseName)}</span>
+          <span className={styles.recordTarget}>
+            {fr.muscu.record.target(fr.muscu.record.kg(formatWeight(record.targetKg)))}
+          </span>
+        </span>
+        {record.bestKg !== null && (
+          <span className={styles.tonnageWeek}>
+            {fr.muscu.record.title}
+            <br />
+            {fr.muscu.record.kg(formatWeight(record.bestKg))}
+          </span>
+        )}
+        <ChevronRight size={18} className={styles.chevron} />
+      </>
+    )
+    const className = styles.recordCard
+    // Another attempt is in progress, or a séance: this one can't start.
+    const disabled = locked || (attempt !== null && attempt.recordId !== record.id)
+    if (disabled) {
+      return (
+        <div key={record.id} className={`${className} ${styles.recordDisabled}`} aria-disabled="true">
+          {content}
+        </div>
+      )
+    }
+    const state: RecordLocationState = { record }
+    return (
+      <Link key={record.id} to={recordPath(record.id)} state={state} className={className}>
+        {content}
+      </Link>
+    )
+  })
 }

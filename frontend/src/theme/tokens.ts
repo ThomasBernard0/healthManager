@@ -8,6 +8,8 @@ const light = {
   card: '#FFFFFF',
   ink: '#17201B',
   muted: '#5B655F',
+  /** Done or disabled text (ticked warm-up rows, a disabled Terminé). */
+  faint: '#A3ABA5',
   accent: '#1E6B47',
   accentHover: '#14492F',
   accentSoft: '#E3EFE7',
@@ -40,6 +42,11 @@ const light = {
   financeSubscriptions: '#7E5BA6',
   financeSavings: '#9A7414',
   financeOther: '#7C867F',
+  /** Records (one-rep-max attempts): trophy, final bar, Réussi. */
+  recordGold: '#9A7414',
+  recordGoldSoft: '#F5ECD4',
+  /** A destructive button filled (Abandonner a record attempt). */
+  danger: '#C2473A',
 }
 
 /** Dark theme: same roles, values tuned for contrast on a dark ground. */
@@ -48,6 +55,7 @@ const dark: typeof light = {
   card: '#1A211D',
   ink: '#E8ECE8',
   muted: '#9AA59F',
+  faint: '#5E6862',
   accent: '#5DBB8C',
   accentHover: '#7FD0A7',
   accentSoft: '#1F3529',
@@ -77,6 +85,9 @@ const dark: typeof light = {
   financeSubscriptions: '#B79CDB',
   financeSavings: '#D9B44A',
   financeOther: '#9AA59F',
+  recordGold: '#E8C46A',
+  recordGoldSoft: '#3A2F17',
+  danger: '#E26D5C',
 }
 
 export const tokens = {
@@ -104,6 +115,7 @@ export const tokens = {
     xs: '2px',
     bar: '3px',
     sm: '6px',
+    checkbox: '7px',
     segment: '8px',
     md: '9px',
     segmented: '10px',
@@ -134,7 +146,9 @@ export const tokens = {
     '26': '26px',
     '28': '28px',
     '30': '30px',
+    '34': '34px',
     '36': '36px',
+    '44': '44px',
   },
   fontWeight: {
     regular: '400',
@@ -226,6 +240,8 @@ export const tokens = {
     categoryPill: '36px',
     /** Icon square of the Tonnage soulevé card. */
     statIcon: '40px',
+    /** Rest timer of a record attempt. */
+    timerButton: '84px',
   },
 } as const
 

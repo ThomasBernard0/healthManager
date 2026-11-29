@@ -394,3 +394,38 @@
 .columns .tonnageTotal {
   font-size: var(--font-size-26);
 }
+
+/* Record card — transcribed from design/musculation-record/record-0-accueil.html */
+.recordCard {
+  composes: tonnageCard;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.recordCard:hover {
+  color: var(--color-ink);
+}
+
+
+.recordDisabled {
+  opacity: 0.5;
+}
+
+.recordIcon {
+  composes: tonnageIcon;
+  background: var(--color-record-gold-soft);
+  color: var(--color-record-gold);
+}
+
+.recordText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.recordTarget {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-20);
+}

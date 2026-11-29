@@ -1591,6 +1591,79 @@
         ]
       }
     },
+    "/api/records": {
+      "get": {
+        "operationId": "Records_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecordLiftDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/api/records/{id}/attempts": {
+      "post": {
+        "operationId": "Records_attempt",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishAttemptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordLiftDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "warmupDone above the warm-up length, or finishedAt before startedAt"
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": "targetKg is not the record's current target (a stale attempt)"
+          }
+        },
+        "tags": [
+          "records"
+        ]
+      }
+    },
     "/api/finance-lines": {
       "get": {
         "operationId": "FinanceLines_list",
@@ -3893,6 +3966,99 @@
         },
         "required": [
           "exercises"
+        ]
+      },
+      "RecordLiftDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exerciseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exerciseName": {
+            "type": "string",
+            "example": "Développé couché"
+          },
+          "equipment": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Equipment"
+              }
+            ]
+          },
+          "targetKg": {
+            "type": "number",
+            "example": 100,
+            "description": "kg, weight of the next attempt (multiple of 5)"
+          },
+          "bestKg": {
+            "type": "number",
+            "nullable": true,
+            "example": 95,
+            "description": "kg, best successful attempt; null: none"
+          },
+          "lastAttemptAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "End of the last finished attempt"
+          }
+        },
+        "required": [
+          "id",
+          "exerciseId",
+          "exerciseName",
+          "equipment",
+          "targetKg",
+          "bestKg",
+          "lastAttemptAt"
+        ]
+      },
+      "FinishAttemptDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Generated on the phone at start: sending it again changes nothing"
+          },
+          "targetKg": {
+            "type": "number",
+            "example": 100,
+            "description": "kg, the target attempted: must be the record's current target"
+          },
+          "success": {
+            "type": "boolean",
+            "description": "Réussi (true) or Raté (false)"
+          },
+          "warmupDone": {
+            "type": "number",
+            "example": 5,
+            "minimum": 0,
+            "description": "Warm-up sets ticked, in order (at most the warm-up length)"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Phone clock"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Phone clock"
+          }
+        },
+        "required": [
+          "id",
+          "targetKg",
+          "success",
+          "warmupDone",
+          "startedAt",
+          "finishedAt"
         ]
       },
       "FinanceKind": {

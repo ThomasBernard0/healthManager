@@ -69,6 +69,7 @@ model Exercise {
   image            ExerciseImage?
   workoutItems     WorkoutItem[]
   sessionExercises SessionExercise[]
+  recordLift       RecordLift?
 
   @@index([searchName])
 }
@@ -277,6 +278,37 @@ model SessionSet {
   doneAt            DateTime?       @db.Timestamptz
 
   @@unique([sessionExerciseId, index])
+}
+
+/// A record (one-rep-max attempts) on one exercise, outside the rotation. Created by hand (SQL) for now.
+model RecordLift {
+  id         String          @id @default(uuid())
+  exerciseId String          @unique
+  exercise   Exercise        @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  /// Weight of the next attempt (kg, multiple of 5).
+  targetKg   Decimal         @db.Decimal(6, 1)
+  /// Best successful attempt (or the known record entered at creation); null = none.
+  bestKg     Decimal?        @db.Decimal(6, 1)
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  attempts   RecordAttempt[]
+}
+
+/// A finished record attempt (Réussi or Raté). Abandoned attempts are not stored.
+model RecordAttempt {
+  /// Generated on the phone at start → the finish request is idempotent.
+  id           String     @id @db.Uuid
+  recordLiftId String
+  recordLift   RecordLift @relation(fields: [recordLiftId], references: [id], onDelete: Cascade)
+  /// Snapshot of the target attempted.
+  targetKg     Decimal    @db.Decimal(6, 1)
+  success      Boolean
+  /// Number of warm-up sets ticked (0…n, in order).
+  warmupDone   Int
+  startedAt    DateTime   @db.Timestamptz
+  finishedAt   DateTime   @db.Timestamptz
+
+  @@index([recordLiftId, finishedAt])
 }
 
 enum FinanceKind {

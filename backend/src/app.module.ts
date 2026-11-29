@@ -14,6 +14,7 @@ import { LogEntriesModule } from './log-entries/log-entries.module.js';
 import { MealsModule } from './meals/meals.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProgramsModule } from './programs/programs.module.js';
+import { RecordsModule } from './records/records.module.js';
 import { SessionsModule } from './sessions/sessions.module.js';
 import { SummaryModule } from './summary/summary.module.js';
 import { TonnageModule } from './tonnage/tonnage.module.js';
@@ -53,6 +54,7 @@ const HASHED_ASSET = /[\\/]assets[\\/]/;
     ProgramsModule,
     WorkoutsModule,
     SessionsModule,
+    RecordsModule,
     FinancesModule,
     TonnageModule,
   ],

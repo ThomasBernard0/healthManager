@@ -34,3 +34,6 @@ export const sessionExercisePath = (sessionId: string, entryId: string): string 
 /** Superset en cours, by its first exercise (A). */
 export const sessionSupersetPath = (sessionId: string, entryId: string): string =>
   `/muscu/seance/${sessionId}/superset/${entryId}`
+
+/** Record session (one-rep-max attempt), outside the rotation. */
+export const recordPath = (id: string): string => `/muscu/records/${id}`

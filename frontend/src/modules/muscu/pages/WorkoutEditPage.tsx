@@ -224,7 +224,7 @@ function Editor({ workout }: { workout: WorkoutDto | null }) {
           <button
             type="button"
             className={styles.startLink}
-            disabled={session.status === 'busy'}
+            disabled={session.status === 'busy' || session.blocked}
             onClick={() => session.start(workout.id)}
           >
             <Play size={14} />

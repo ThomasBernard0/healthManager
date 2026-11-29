@@ -95,3 +95,7 @@ export function formatTonnage(kg: number): string {
   const { value, unit } = tonnageDisplay(kg)
   return `${unit === 't' ? formatOneDecimal(value) : formatInt(value)} ${fr.muscu.tonnage.units[unit]}`
 }
+
+/** A rest on the timer: "1:30", "0:05". */
+export const formatRest = (seconds: number): string =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
