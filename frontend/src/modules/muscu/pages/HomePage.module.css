@@ -395,7 +395,7 @@
   font-size: var(--font-size-26);
 }
 
-/* Record card — transcribed from design/musculation-record/record-0-accueil.html */
+/* Record card — transcribed from design/musculation/record-0-accueil.html */
 .recordCard {
   composes: tonnageCard;
   color: var(--color-ink);
