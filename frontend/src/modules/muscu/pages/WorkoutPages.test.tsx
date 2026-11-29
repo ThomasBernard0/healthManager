@@ -27,14 +27,17 @@ import type {
 } from '../../../api/generated/model'
 import { sessionsCurrent, sessionsStart } from '../../../api/generated/endpoints/sessions/sessions'
 import { tonnageSummary } from '../../../api/generated/endpoints/tonnage/tonnage'
+import { recordsList } from '../../../api/generated/endpoints/records/records'
 import { ToastProvider } from '../../../core/ui/Toast'
 import HomePage from './HomePage'
 import ProgramPage from './ProgramPage'
 import WorkoutEditPage from './WorkoutEditPage'
 import { clearLocalSession, saveLocalSession } from '../offline/store'
+import { clearLocalAttempt, saveLocalAttempt } from '../offline/attemptStore'
+import { newAttempt } from '../offline/localAttempt'
 
 // Démarrer keeps the session on the device: none left for the next test.
-afterEach(() => clearLocalSession())
+afterEach(() => Promise.all([clearLocalSession(), clearLocalAttempt()]))
 
 vi.mock('../../../api/generated/endpoints/workouts/workouts', () => ({
   workoutsList: vi.fn(),
@@ -54,6 +57,7 @@ vi.mock('../../../api/generated/endpoints/programs/programs', () => ({
 vi.mock('../../../api/generated/endpoints/exercises/exercises', () => ({ exercisesList: vi.fn(), exercisesCreate: vi.fn() }))
 vi.mock('../../../api/generated/endpoints/sessions/sessions', () => ({ sessionsCurrent: vi.fn(), sessionsStart: vi.fn() }))
 // Any page that lands on the Accueil: a default that resetAllMocks keeps.
+vi.mock('../../../api/generated/endpoints/records/records', () => ({ recordsList: vi.fn(() => Promise.resolve([])) }))
 vi.mock('../../../api/generated/endpoints/tonnage/tonnage', () => ({
   tonnageSummary: vi.fn(() => Promise.resolve({ totalKg: 0, weekKg: 0 })),
 }))
@@ -224,6 +228,66 @@ describe('Accueil', () => {
     expect(within(card).getByText('Push A')).toBeInTheDocument()
     await user.click(within(card).getByRole('button', { name: 'Reprendre la séance' }))
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/muscu/seance/s9'))
+  })
+
+  describe('Record card', () => {
+    const BENCH = {
+      id: 'r1',
+      exerciseId: 'x1',
+      exerciseName: 'Développé couché',
+      equipment: 'barbell' as const,
+      targetKg: 100,
+      bestKg: 95,
+      lastAttemptAt: null,
+    }
+    beforeEach(() => {
+      vi.mocked(workoutsList).mockResolvedValue([summary('pull', 'Pull', 1, ['Rowing barre'], { isNext: true })])
+    })
+
+    it('right under Tonnage soulevé, opens the record session', async () => {
+      vi.mocked(recordsList).mockResolvedValue([BENCH])
+      renderAt('/muscu')
+      const card = await screen.findByRole('link', { name: /Record · Développé couché/ })
+      expect(card).toHaveTextContent('Objectif 100 kg')
+      expect(card).toHaveTextContent('Record95 kg')
+      expect(card).toHaveAttribute('href', '/muscu/records/r1')
+      expect(screen.getByRole('region', { name: 'Tonnage soulevé' }).nextElementSibling).toBe(card)
+    })
+
+    it('no record yet: nothing on the right', async () => {
+      vi.mocked(recordsList).mockResolvedValue([{ ...BENCH, bestKg: null }])
+      renderAt('/muscu')
+      const card = await screen.findByRole('link', { name: /Record · Développé couché/ })
+      expect(card).toHaveTextContent(/^Record · Développé couchéObjectif 100 kg$/)
+    })
+
+    it('an attempt in progress on this device: Démarrer is disabled', async () => {
+      vi.mocked(recordsList).mockResolvedValue([BENCH])
+      await saveLocalAttempt(newAttempt(BENCH, 'a1', new Date()))
+      renderAt('/muscu')
+      await screen.findByRole('link', { name: /Record · Développé couché/ })
+      expect(await screen.findByRole('button', { name: 'Démarrer' })).toBeDisabled()
+    })
+
+    it('offline with an attempt in progress: the card comes from the device', async () => {
+      vi.mocked(workoutsList).mockRejectedValue(new Error('offline'))
+      vi.mocked(programsList).mockRejectedValue(new Error('offline'))
+      vi.mocked(recordsList).mockRejectedValue(new Error('offline'))
+      await saveLocalAttempt(newAttempt(BENCH, 'a1', new Date()))
+      renderAt('/muscu')
+      const card = await screen.findByRole('link', { name: /Record · Développé couché/ })
+      expect(card).toHaveAttribute('href', '/muscu/records/r1')
+    })
+
+    it('a séance in progress: the record card does not open', async () => {
+      vi.mocked(recordsList).mockResolvedValue([BENCH])
+      await saveLocalSession({ id: 's5', workoutId: 'pull', workoutName: 'Pull', startedAt: '2026-10-10T08:00:00.000Z', exercises: [] })
+      renderAt('/muscu')
+      await screen.findByRole('region', { name: 'Séance en cours' })
+      const card = await screen.findByText('Record · Développé couché')
+      expect(card.closest('a')).toBeNull()
+      expect(card.closest('[aria-disabled="true"]')).not.toBeNull()
+    })
   })
 
   it('a session kept on this device shows as Reprendre, even offline; the server is not asked', async () => {

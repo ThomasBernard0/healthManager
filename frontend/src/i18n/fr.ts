@@ -96,6 +96,36 @@ export const fr = {
       /** "+2,4 t" */
       added: (value: string) => `+${value}`,
     },
+    record: {
+      title: 'Record',
+      /** "Record · Développé couché" */
+      of: (exercise: string) => `Record · ${exercise}`,
+      /** "Objectif 100 kg" */
+      target: (kg: string) => `Objectif ${kg}`,
+      /** "Record actuel 95 kg" */
+      current: (kg: string) => `Record actuel ${kg}`,
+      warmup: 'Échauffement',
+      finalBar: 'Barre finale',
+      success: 'Réussi',
+      fail: 'Raté',
+      newRecord: 'Nouveau record',
+      /** "Prochain objectif 105 kg" */
+      nextTarget: (kg: string) => `Prochain objectif ${kg}`,
+      /** "Objectif maintenu à 100 kg" */
+      targetKept: (kg: string) => `Objectif maintenu à ${kg}`,
+      finish: 'Terminé',
+      finishOffline: 'Terminé, connexion requise',
+      confirmAbandon: 'Abandonner la séance ?',
+      abandon: 'Abandonner',
+      abandonLabel: 'Abandonner la séance',
+      keepGoing: 'Continuer',
+      startRest: 'Série faite, lancer le repos',
+      warmupOver: 'Échauffement terminé',
+      /** "20 kg" */
+      kg: (kg: string) => `${kg} kg`,
+      /** "× 10" */
+      reps: (n: number) => `× ${n}`,
+    },
     program: {
       title: 'Programme',
       newTitle: 'Nouveau programme',

@@ -18,6 +18,7 @@ import ExercisePage from './modules/muscu/pages/ExercisePage'
 import ExercisesPage from './modules/muscu/pages/ExercisesPage'
 import HomePage from './modules/muscu/pages/HomePage'
 import ProgramPage from './modules/muscu/pages/ProgramPage'
+import RecordPage from './modules/muscu/pages/RecordPage'
 import SessionExercisePage from './modules/muscu/pages/SessionExercisePage'
 import SessionPage from './modules/muscu/pages/SessionPage'
 import SessionSupersetPage from './modules/muscu/pages/SessionSupersetPage'
@@ -52,6 +53,7 @@ export default function App() {
           <Route path="/muscu/seance/:sessionId" element={<SessionPage />} />
           <Route path="/muscu/seance/:sessionId/:entryId" element={<SessionExercisePage />} />
           <Route path="/muscu/seance/:sessionId/superset/:entryId" element={<SessionSupersetPage />} />
+          <Route path="/muscu/records/:recordId" element={<RecordPage />} />
           <Route path={FINANCE_PATH} element={<MonMoisPage />} />
           <Route path={NEW_FINANCE_LINE_PATH} element={<FinanceLineSheet />} />
           <Route path={`${FINANCE_PATH}/:id`} element={<FinanceLineSheet />} />

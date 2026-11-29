@@ -30,6 +30,7 @@ shared/                  @healthmanager/shared — pure TS, no deps (nutrients, 
                          musculation: rotation, progression rules, stepUp/stepDown, pre-fatigue, set format,
                          supersets: interleaveSets, blocks; assistance: negative weights, ASSIST_STEP, chartBarValue;
                          tonnage: setTonnage (× 2 dumbbells, bodyweight 0), tonnageDisplay;
+                         records: recordWarmup, nextRecordTarget (+5 kg on Réussi, never down), attemptTonnage;
                          finances: financeTotals, categoryShare, restRingFraction, parseEurosToCents)
   src/                   built to dist/ by each app's `postinstall` (linked as `file:../shared`)
 backend/                 NestJS API
@@ -44,6 +45,8 @@ backend/                 NestJS API
     common/              NutrientsDto, Decimal helpers, date/time validators
     <domain>/            one module per domain: *.module.ts, *.controller.ts, *.service.ts, dto/
     foods/open-food-facts.client.ts   Open Food Facts lookup (server-side, 8 s timeout, 502 if unreachable)
+    records/             record lifts (one-rep-max attempts, outside the rotation): GET /api/records,
+                         POST /api/records/:id/attempts (idempotent, 409 on a stale target); attempts count in tonnage/
     scripts/             export-openapi.ts
     generated/prisma/    Prisma client (generated, gitignored)
   test/                  e2e tests (*.e2e-spec.ts)
@@ -60,8 +63,10 @@ frontend/                React SPA
     core/                app-wide: access (key prompt), format (fr-FR, Europe/Paris), ui/ (Sheet, Ring, …)
     core/modules.ts      module list + last module per device (launch opens it); core/ui/ModuleSwitcher in each top bar
     modules/food/        Alimentation module: pages/, components/, scanner/, routes.ts
-    modules/muscu/       Musculation module (/muscu/*): programs (one active) of séances in rotation, supersets; spec docs/specs/musculation.md
-      offline/           the session in progress on the device (IndexedDB): bundle, images, pure session logic
+    modules/muscu/       Musculation module (/muscu/*): programs (one active) of séances in rotation, supersets,
+                         record sessions (/muscu/records/:id, Record card on Accueil); spec docs/specs/musculation.md
+      offline/           the session in progress on the device (IndexedDB): bundle, images, pure session logic;
+                         the record attempt in progress (localAttempt, attemptStore: one at a time, never with a séance)
     modules/finance/     Finances module (/finances): Mon mois (a typical month of income/expense lines, Reste = Entrées − Dépenses),
                          FinanceLineSheet (Ajouter / Modifier, modal routes); spec docs/specs/finances.md
 design/                  Claude Design handoff mockups (read-only)

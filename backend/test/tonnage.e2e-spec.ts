@@ -15,6 +15,7 @@ describe('Tonnage (e2e)', () => {
 
   beforeEach(async () => {
     const prisma = {
+      recordAttempt: { findMany: () => Promise.resolve([]) },
       sessionSet: {
         findMany: (args: { where: typeof where }) => {
           where = args.where;

@@ -8,6 +8,14 @@ const row = (weight: number, reps: number, equipment: string, finishedAt: string
   sessionExercise: { exercise: { equipment }, session: { finishedAt: new Date(finishedAt) } },
 });
 
+const attempt = (targetKg: number, warmupDone: number, success: boolean, finishedAt: string) => ({
+  targetKg: new Prisma.Decimal(targetKg),
+  warmupDone,
+  success,
+  finishedAt: new Date(finishedAt),
+  recordLift: { exercise: { equipment: 'barbell' } },
+});
+
 describe('TonnageService.summary', () => {
   // Wednesday 28 October 2026: the week started on Monday 26 (Europe/Paris).
   const now = new Date('2026-10-28T12:00:00Z');
@@ -19,7 +27,9 @@ describe('TonnageService.summary', () => {
     // Sunday 23:30 UTC is already Monday in Paris: this week.
     row(100, 1, 'machine', '2026-10-25T23:30:00Z'),
   ];
+  let attempts: ReturnType<typeof attempt>[] = [];
   let where: unknown;
+  let attemptWhere: unknown;
   const prisma = {
     sessionSet: {
       findMany: (args: { where: unknown }) => {
@@ -27,8 +37,17 @@ describe('TonnageService.summary', () => {
         return Promise.resolve(rows);
       },
     },
+    recordAttempt: {
+      findMany: (args: { where: unknown }) => {
+        attemptWhere = args.where;
+        return Promise.resolve(attempts);
+      },
+    },
   };
   const service = new TonnageService(prisma as unknown as PrismaService);
+  beforeEach(() => {
+    attempts = [];
+  });
 
   it('all time and this week, × 2 for dumbbells', async () => {
     expect(await service.summary(undefined, now)).toEqual({ totalKg: 2280 + 1064 + 100, weekKg: 1064 + 100 });
@@ -43,6 +62,15 @@ describe('TonnageService.summary', () => {
         exercise: { equipment: { not: 'bodyweight' } },
         session: { finishedAt: { not: null } },
       },
+    });
+    expect(attemptWhere).toEqual({ recordLift: { exercise: { id: 'x1', equipment: { not: 'bodyweight' } } } });
+  });
+
+  it('record attempts count: 100 kg, 5 warm-ups, Réussi = 930 kg (this week); Raté = 830 kg (last week)', async () => {
+    attempts = [attempt(100, 5, true, '2026-10-27T18:00:00Z'), attempt(100, 5, false, '2026-10-21T18:00:00Z')];
+    expect(await service.summary(undefined, now)).toEqual({
+      totalKg: 2280 + 1064 + 100 + 930 + 830,
+      weekKg: 1064 + 100 + 930,
     });
   });
 });

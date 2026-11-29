@@ -224,6 +224,7 @@ Two exercises of the same workout done alternately, set by set (A1, B1, A2, B2�
 10. Assistance on bodyweight exercises.
 11. Session without connection.
 12. Rep ranges 7–10 / 9–12, Up at N × max − 2, pre-fatigue only against Down, no superset rule, tonnage (see the README of this handoff).
+13. Records (§8): `RecordLift` / `RecordAttempt`, `recordWarmup` / `nextRecordTarget` / `attemptTonnage` in `shared/`, `records` module, attempts in the tonnage, Record card on Accueil, record session `/muscu/records/:id` (local attempt in IndexedDB).
 
 ## 7. Acceptance checks
 - Same weight, done 7·8·10·10 (4 × 7–10, total 35: progress) → targets **10·10·9·8**; done 9·10·10·10 (39 ≥ 38) → Up × 7·7·7·7.
@@ -285,3 +286,136 @@ Two exercises of the same workout done alternately, set by set (A1, B1, A2, B2�
 - Selecting Aide mid-session on a set logged 10 → stored −10. Sending −10 for a barbell exercise → 400.
 - Chart of a bodyweight exercise: bars = total reps; a 0 kg session isn't a zero bar.
 - Food pages are unchanged except the switcher in the top bar.
+
+- Records (§8):
+  - `recordWarmup(100)` → 20×10, 50×5, 70×3, 80×1, 90×1 with rests 60/90/150/180/300 s; `recordWarmup(105)` → 20, 55, 75, 85, 95; `recordWarmup(110)` → 20, 55, 75, 90, 100.
+  - Réussi at 100 (best 95) → target 105, best 100. Raté at 105 → target 105, best 100. Raté again → still 105.
+  - Same attempt posted twice → second call 200, target raised only once.
+  - Attempt with `targetKg` 100 when the record is at 105 → 409.
+  - Tonnage of an attempt at 100, 5 warm-ups ticked, success: 20×10 + 50×5 + 70×3 + 80 + 90 + 100 = 930 kg. Same with Raté: 830 kg. Abandoned: 0 (not stored).
+  - Prochaine séance / Dernière on Accueil unchanged after an attempt; the bench's targets in the normal séance unchanged.
+  - Close the app during a rest, reopen → same ticked sets, timer still counting from the same end time.
+
+## 8. Records (one-rep-max attempts)
+
+A **record session** is a one-rep-max attempt on one exercise. It sits **outside the rotation**: it can be started at any time, it is not a `Session`, and it changes neither "Prochaine séance" nor "Dernière". It has a fixed warm-up (shown, not logged) and a single real set: the final bar at the target weight. The user only says **Réussi** or **Raté**.
+
+For now there is exactly one record: **Développé couché, target 100 kg, current record 95 kg** (created in production by SQL when the feature shipped). There is no screen to create, edit or delete a record yet.
+
+Mockups: `design/musculation-record/` (static states of one screen; the canvas version is interactive).
+
+| File | State |
+|---|---|
+| `record-0-accueil.html` | Accueil with the Record card (only the card is new; the rest of Accueil stays as it is in the app today, ignore any difference) |
+| `record-1-seance.html` | Record session, start: nothing done, timer idle on 1:00 |
+| `record-2-repos-en-cours.html` | Two warm-up sets done, rest running (1:12 left) |
+| `record-3-barre-finale.html` | Warm-up finished, final card highlighted in gold |
+| `record-4-reussi.html` | Réussi tapped: "Nouveau record · Prochain objectif 105 kg", Terminé enabled |
+| `record-5-rate.html` | Raté tapped: "Objectif maintenu à 100 kg", Terminé enabled |
+| `record-6-abandonner.html` | ✕ tapped: bottom sheet "Abandonner la séance ?" |
+
+### 8.1 Data model
+
+```prisma
+model RecordLift {
+  id         String          @id @default(uuid())
+  exerciseId String          @unique
+  exercise   Exercise        @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  /// Weight of the next attempt (kg, multiple of 5).
+  targetKg   Decimal         @db.Decimal(6, 1)
+  /// Best successful attempt (or the known record entered at creation); null = none.
+  bestKg     Decimal?        @db.Decimal(6, 1)
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  attempts   RecordAttempt[]
+}
+
+model RecordAttempt {
+  /// Generated on the phone at start → the finish request is idempotent.
+  id           String     @id @db.Uuid
+  recordLiftId String
+  recordLift   RecordLift @relation(fields: [recordLiftId], references: [id], onDelete: Cascade)
+  /// Snapshot of the target attempted.
+  targetKg     Decimal    @db.Decimal(6, 1)
+  success      Boolean
+  /// Number of warm-up sets ticked (0…n, in order).
+  warmupDone   Int
+  startedAt    DateTime   @db.Timestamptz
+  finishedAt   DateTime   @db.Timestamptz
+
+  @@index([recordLiftId, finishedAt])
+}
+```
+
+Abandoned attempts are not stored at all.
+
+### 8.2 Rules (pure functions in `shared/`, with tests)
+
+#### Target
+- **Réussi** → `bestKg = max(bestKg, targetKg)`, `targetKg += 5`.
+- **Raté** → nothing changes. **The target never goes down.**
+- Abandon → nothing is stored.
+
+#### Warm-up: `recordWarmup(targetKg): { weight, reps, restSec }[]`
+| Step | Weight | Reps | Rest after it |
+|---|---|---|---|
+| 1 | 20 kg (empty bar) | 10 | 1:00 |
+| 2 | 50 % of target | 5 | 1:30 |
+| 3 | 70 % | 3 | 2:30 |
+| 4 | 80 % | 1 | 3:00 |
+| 5 | 90 % | 1 | 5:00 |
+
+- Percentages are rounded to the **nearest multiple of 5 kg** (half up: 52,5 → 55): `Math.round(x / 5) * 5`.
+- A step whose rounded weight is ≤ 20 kg, ≥ the target, or equal to the previous step's weight is dropped (with its rest). Only matters for very low targets.
+- Examples: 100 → 20×10, 50×5, 70×3, 80×1, 90×1. 105 → 20×10, 55×5, 75×3, 85×1, 95×1. 110 → 20×10, 55×5, 75×3, 90×1, 100×1.
+
+#### Tonnage
+A finished attempt counts in the tonnage (Accueil total, "cette semaine", and the exercise's own tonnage box), with `setTonnage` and the exercise's equipment:
+- the first `warmupDone` warm-up sets (weight × reps), recomputed from the attempt's `targetKg` with `recordWarmup`;
+- plus the final bar (`targetKg × 1`) if `success`.
+
+Record attempts do **not** feed the routine: not in the exercise's history/chart, "Dernière fois", known weights, or the progression of the bench in the normal séances.
+
+### 8.3 API (`@ApiTags('records')`, fully decorated DTOs)
+
+- `GET /api/records` → `RecordLiftDto[]`: `id, exerciseId, exerciseName, equipment, targetKg, bestKg | null, lastAttemptAt | null`. Ordered by exercise name.
+- `POST /api/records/:id/attempts` body `{ id (uuid), targetKg, success, warmupDone, startedAt, finishedAt }` → the updated `RecordLiftDto`.
+  - Idempotent: an attempt with that `id` already stored → return the record as it is now (200), change nothing.
+  - `targetKg` must equal the record's current target, else 409 (stale attempt, e.g. from another device).
+  - `warmupDone` between 0 and `recordWarmup(targetKg).length`, else 400.
+  - Attempt insert + target/best update in one transaction.
+- Run `npm run api:sync` and use the generated client.
+
+### 8.4 Screens
+
+#### Accueil (mobile; desktop: same card in the left column, under Tonnage soulevé)
+- One card per record (one today), between **Tonnage soulevé** and the program card. The whole card is a link to the record session.
+- Gold trophy tile (soft gold bg `#3A2F17`, icon `#E8C46A`), small label "Record · Développé couché", big "Objectif 100 kg", right side "Record" / "95 kg" (muted), chevron.
+- `bestKg` null → nothing on the right (no "jamais tenté").
+- New tokens: `recordGold #E8C46A`, `recordGoldSoft #3A2F17`. Danger button colour `#E26D5C` (reuse the existing danger token if there is one).
+
+#### Record session (`/muscu/records/:id`, full screen like Séance; desktop: centred, max 560 px)
+- Header: **✕** on the left (opens the Abandonner sheet), "Record" muted. Title = exercise name, subtitle "Record actuel 95 kg" (`bestKg`; hidden if null).
+- **Échauffement** card: the warm-up list (weight, "× reps"). Each row has a check box: done rows are ticked and greyed, the current row (first not done) has a green outline and normal text, upcoming rows are muted. **No inputs**: weights and reps are not editable.
+- **Timer** (big button, 84 px high, under the list):
+  - Idle: green outline, shows the rest **that will follow the current set** (1:00 at the start).
+  - Tap → the current set is ticked and its rest starts counting down (filled green). Tapping during a countdown ticks the next set and restarts on that set's rest (rests can be cut short).
+  - At 0 → back to the idle look; vibrate (`navigator.vibrate(200)`, best effort).
+  - Every set ticked and the last rest over → disabled, "0:00", muted.
+  - The countdown uses an end timestamp, so it survives the screen locking / app in background.
+- **Barre finale** card: "Barre finale" + trophy (gold), "100 kg × 1" big. Border gold once the warm-up is all ticked, neutral before. **Raté** (outline) / **Réussi** (gold) are always available (the warm-up can be skipped).
+  - After Réussi: the buttons are replaced by a gold strip "Nouveau record · Prochain objectif 105 kg".
+  - After Raté: a neutral strip "Raté · Objectif maintenu à 100 kg".
+- **Terminé**: disabled until Réussi or Raté is tapped; then sends the attempt and goes back to Accueil (which shows the new target).
+- **Abandonner sheet** (✕): "Abandonner la séance ?", **Abandonner** (danger, filled) → deletes the local attempt, back to Accueil, nothing sent; **Continuer** (outline) closes the sheet.
+
+#### Offline
+Same principle as the séance without connection, but simpler:
+- Starting needs nothing from the server beyond the record already loaded on Accueil (target, best, exercise name, equipment): the attempt is created on the phone with a uuid, and written to the device at its first change (a tick or Réussi / Raté): opening the screen and going back starts nothing.
+- The attempt in progress (ticked count, timer end timestamp, result) is kept in IndexedDB next to the session store, so closing the app loses nothing; Accueil then links the card to the attempt in progress. One attempt in progress at a time.
+- Terminé needs the connection (disabled offline; a network failure shows "Pas de connexion" and keeps everything). The local copy is deleted only after a success.
+- A record attempt and a normal séance can't both be in progress: starting one while the other is in progress is refused (the other Démarrer button is disabled).
+
+#### Strings (`fr.ts`)
+"Record", "Record · {exercise}", "Objectif {kg}", "Record actuel {kg}", "Échauffement", "Barre finale", "Réussi", "Raté", "Nouveau record", "Prochain objectif {kg}", "Objectif maintenu à {kg}", "Terminé", "Abandonner la séance ?", "Abandonner", "Continuer". Weights formatted with `core/format.ts` ("102,5 kg" style if ever needed).
+

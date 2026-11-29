@@ -1,0 +1,314 @@
+/* Transcribed from design/musculation-record/record-1-seance.html … record-6-abandonner.html */
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.kicker {
+  flex: 1;
+  font-size: var(--font-size-13);
+  color: var(--color-muted);
+}
+
+/* No connection: right of the header, as in the séance. */
+.offline {
+  width: var(--size-touch);
+  height: var(--size-touch);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-warning);
+}
+
+.titleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-26);
+  line-height: 1.15;
+}
+
+.subtitle {
+  font-size: var(--font-size-13);
+  color: var(--color-muted);
+}
+
+/* Échauffement */
+.warmup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.label {
+  margin: 0;
+  padding: 0 var(--space-4);
+  font-size: var(--font-size-12);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-muted);
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--space-16);
+  background: var(--color-card);
+  border-radius: var(--radius-card);
+}
+
+.rows li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: var(--size-touch);
+}
+
+.rows li + li {
+  border-top: 1px solid var(--color-divider);
+}
+
+.box {
+  width: var(--size-checkbox);
+  height: var(--size-checkbox);
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border-radius: var(--radius-checkbox);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--color-border-strong);
+}
+
+.weight {
+  flex: 1;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-17);
+}
+
+.done {
+  color: var(--color-faint);
+}
+
+.done .box {
+  border: none;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.current {
+  color: var(--color-ink);
+}
+
+.current .box {
+  border-color: var(--color-accent);
+}
+
+.upcoming {
+  color: var(--color-muted);
+}
+
+/* Timer: idle (outline, the rest that will follow the current set), running (filled), over (muted). */
+.timer {
+  height: var(--size-timer-button);
+  border-radius: var(--radius-list);
+  font: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-10);
+}
+
+.timer_idle {
+  composes: timer;
+  border: 1.5px solid var(--color-accent);
+  background: var(--color-card);
+  color: var(--color-accent);
+}
+
+.timer_running {
+  composes: timer;
+  border: none;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.timer_over {
+  composes: timer;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-faint);
+}
+
+.timerValue {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-34);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Barre finale: neutral border, gold once the warm-up is all ticked. */
+.final {
+  background: var(--color-card);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  padding: var(--space-18) var(--space-20);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.finalReady {
+  composes: final;
+  border-color: var(--color-record-gold);
+}
+
+.finalTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--font-size-12);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-record-gold);
+}
+
+.finalLoad {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-10);
+  font-family: var(--font-display);
+}
+
+.finalWeight {
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-44);
+  line-height: 1;
+}
+
+.finalReps {
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-22);
+  color: var(--color-muted);
+}
+
+.results {
+  display: flex;
+  gap: var(--space-10);
+}
+
+.result {
+  flex: 1;
+  height: var(--size-button);
+  border-radius: var(--radius-xl);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-16);
+}
+
+.fail {
+  composes: result;
+  border: 1.5px solid var(--color-border-strong);
+  background: transparent;
+  color: var(--color-ink);
+}
+
+.success {
+  composes: result;
+  border: none;
+  background: var(--color-record-gold);
+  color: var(--color-on-accent);
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  min-height: var(--size-button);
+  box-sizing: border-box;
+  border-radius: var(--radius-xl);
+  padding: 0 var(--space-16);
+  font-weight: var(--font-weight-semibold);
+}
+
+.stripSuccess {
+  composes: strip;
+  background: var(--color-record-gold-soft);
+  color: var(--color-record-gold);
+}
+
+.stripFail {
+  composes: strip;
+  background: var(--color-divider);
+  color: var(--color-ink);
+}
+
+.stripDetail {
+  font-size: var(--font-size-13);
+  font-weight: var(--font-weight-medium);
+  text-align: right;
+}
+
+.stripFail .stripDetail {
+  color: var(--color-muted);
+}
+
+/* Terminé: disabled until Réussi or Raté. */
+.finish {
+  margin-top: auto;
+  height: var(--size-button);
+  border-radius: var(--radius-xl);
+  border: none;
+  background: var(--color-ink);
+  color: var(--color-ground);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+}
+
+.finish:disabled {
+  background: var(--color-divider);
+  color: var(--color-faint);
+}
+
+/* Abandonner la séance ? */
+.sheetActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.sheetButton {
+  height: var(--size-button);
+  border-radius: var(--radius-xl);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-16);
+}
+
+.abandon {
+  composes: sheetButton;
+  border: none;
+  background: var(--color-danger);
+  color: var(--color-on-accent);
+}
+
+.keepGoing {
+  composes: sheetButton;
+  border: 1px solid var(--color-border-strong);
+  background: transparent;
+  color: var(--color-ink);
+}
