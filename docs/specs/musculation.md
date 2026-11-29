@@ -302,7 +302,7 @@ A **record session** is a one-rep-max attempt on one exercise. It sits **outside
 
 For now there is exactly one record: **Développé couché, target 100 kg, current record 95 kg** (created in production by SQL when the feature shipped). There is no screen to create, edit or delete a record yet.
 
-Mockups: `design/musculation-record/` (static states of one screen; the canvas version is interactive).
+Mockups: `design/musculation/record-*.html`, next to the other Musculation mockups (static states of one screen; the canvas version is interactive).
 
 | File | State |
 |---|---|
